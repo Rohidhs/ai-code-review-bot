@@ -36,6 +36,7 @@ pip install semgrep            # optional; use USE_SEMGREP=false to skip
 cp .env.example .env           # Windows: copy .env.example .env  -> then fill in GITHUB_TOKEN and GROQ_API_KEY
                                # (the bot reads .env automatically)
 
+python -m app.doctor YOUR_USER/YOUR_REPO 1   # checks your keys, repo access and PR number
 python -m app.cli YOUR_USER/YOUR_REPO 1      # prints the review, posts nothing
 python -m app.cli YOUR_USER/YOUR_REPO 1 --post
 ```
@@ -63,12 +64,25 @@ GitHub repo -> Settings -> Webhooks -> Add webhook:
 Deploy with the included `Dockerfile` (Render, Fly.io, Railway, or a Hugging Face Docker Space). Note: free hosts that sleep can miss the first webhook; GitHub lets you redeliver it from the webhook page. On low-memory hosts set `USE_SEMGREP=false`.
 
 ## Configuration
-See `.env.example`. Key options: `LLM_MODEL`, `USE_SEMGREP`, `SEMGREP_CONFIG`, `MAX_COMMENTS`, `MAX_PROMPT_CHARS`, `DRY_RUN`.
+See `.env.example`. Key options: `LLM_MODEL` (comma-separated fallback list; Groq retired the Llama 3.x models in Aug 2026), `USE_SEMGREP`, `SEMGREP_CONFIG`, `MAX_COMMENTS`, `MAX_PROMPT_CHARS`, `DRY_RUN`.
 
 ## Tests
 ```bash
 pytest -q
 ```
+
+## Results (first real run)
+I opened a pull request containing two deliberately planted vulnerabilities and let the bot review it.
+
+| Planted bug | Bot's finding | Severity | Placed on |
+|---|---|---|---|
+| `subprocess.call(cmd, shell=True)` | Command injection; pass an argument list or sanitise input | HIGH · security | the exact line, with a one-click GitHub suggestion |
+| SQL built by string concatenation | SQL injection; use parameterised queries | HIGH · security | the exact line (no suggestion, because the fix spans several lines) |
+
+![Command injection comment with a suggested change](docs/screenshots/command-injection-comment.png)
+![SQL injection comment](docs/screenshots/sql-injection-comment.png)
+
+What this does and does not show: it is one small test PR, not a benchmark, so these results say nothing about precision or recall on real code. The suggested fix for the first bug (`cmd.split()`) is a reasonable starting point but not production-safe, since it breaks on quoted arguments (`shlex.split` is better). Reviewing and correcting the bot's output is still the human's job.
 
 ## Limitations (be honest in interviews)
 - It can be wrong or miss issues; it supports a human reviewer, it does not replace one.
