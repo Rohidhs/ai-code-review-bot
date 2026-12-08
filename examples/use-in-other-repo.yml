@@ -1,0 +1,25 @@
+# Copy this file to .github/workflows/ai-review.yml in ANY repo you want reviewed.
+# Add a repo secret named GROQ_API_KEY (Settings -> Secrets and variables -> Actions).
+name: ai-review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  review:
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Rohidhs/ai-code-review-bot   # <- your fork/repo of this bot
+          path: bot
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r bot/requirements.txt semgrep
+      - run: cd bot && python -m app.cli ${{ github.repository }} ${{ github.event.pull_request.number }} --post
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
